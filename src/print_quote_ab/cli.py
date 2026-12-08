@@ -39,6 +39,17 @@ def _build_parser() -> argparse.ArgumentParser:
     route_p.add_argument("--substrate", default="铜版纸")
     route_p.add_argument("--eval-timestamp", default=None)
 
+    quote_p = sub.add_parser("quote", help="Targeted quote with spec-cluster group and voucher booking")
+    quote_p.add_argument("--order-id", required=True)
+    quote_p.add_argument("--tenant-id", default="SH_PRINT_01")
+    quote_p.add_argument("--paper-gsm", required=True)
+    quote_p.add_argument("--color-spec", required=True)
+    quote_p.add_argument("--run-copies", required=True)
+    quote_p.add_argument("--sheet-format", default="A4")
+    quote_p.add_argument("--substrate", default="铜版纸")
+    quote_p.add_argument("--probe", action="store_true", help="Simulate quote without consuming a formal voucher")
+    quote_p.add_argument("--eval-timestamp", default=None)
+
     srm_p = sub.add_parser("srm", help="Run Pearson chi-square SRM and Welford check from JSON file")
     srm_p.add_argument("--input", required=True)
     srm_p.add_argument("--dirty", action="store_true", help="Evaluate skewed dirty branch inside sample JSON")
@@ -96,6 +107,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             "substrate_type": args.substrate,
         }
         result = pipeline.route_and_decide(order, eval_timestamp=args.eval_timestamp)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "quote":
+        order = {
+            "press_order_id": args.order_id,
+            "shop_tenant_id": args.tenant_id,
+            "paper_gsm": args.paper_gsm,
+            "color_spec": args.color_spec,
+            "run_copies": args.run_copies,
+            "sheet_format": args.sheet_format,
+            "substrate_type": args.substrate,
+        }
+        result = pipeline.quote_and_decide(
+            order,
+            order_kind="PROBE" if args.probe else "FORMAL",
+            eval_timestamp=args.eval_timestamp,
+        )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 

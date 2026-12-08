@@ -10,6 +10,7 @@
 |---|---|---|---|---|
 | `press_req_router` | 克重/色别/印数全半角清洗与 SHA-256 盐值分桶 | `CLI route` / `POST /api/router/bucket` | `src/print_quote_ab/press_req_router/service.py` | `tests/test_press_req_router.py` |
 | `impose_ortho_matrix` | 四档优先级仲裁与半开 UTC `[start, end)` 时间窗检验 | `POST /api/matrix/arbitrate` | `src/print_quote_ab/impose_ortho_matrix/service.py` | `tests/test_impose_ortho_matrix.py` |
+| `impose_quote_router` | 规格簇共组划分、大印厂打散、纸材/开本定向选策略与凭证幂等入账 | `CLI quote` / `POST /api/quote/decide` | `src/print_quote_ab/impose_quote_router/service.py` | `tests/test_impose_quote_router.py` |
 | `srm_ratio_watchdog` | Pearson 卡方 SRM 检验与单趟 Welford 方差监控 | `CLI srm` / `POST /api/srm/check` | `src/print_quote_ab/srm_ratio_watchdog/service.py` | `tests/test_srm_ratio_watchdog.py` |
 | `color_fault_breaker` | 色差 $\Delta E$、客诉率与裁切废品率自动熔断状态机 | `POST /api/breaker/evaluate` | `src/print_quote_ab/color_fault_breaker/service.py` | `tests/test_color_fault_breaker.py` |
 | `press_uplift_eval` | 平移 LogSumExp 接单毛利提升与空/零转化安全统计 | `CLI uplift` / `POST /api/uplift/evaluate` | `src/print_quote_ab/press_uplift_eval/service.py` | `tests/test_press_uplift_eval.py` |
@@ -28,10 +29,15 @@
 | 冷门工艺分桶零样本、对照组零转化或全转化 | 相对提升率或双比例 Z 检验发生除零异常 | 显式标注 `EMPTY_BUCKET`、`ZERO_CONVERSION_CONTROL`、`DEGENERATE_ZERO_VARIANCE_UPLIFT` | `src/print_quote_ab/press_uplift_eval/service.py` | `tests/test_press_uplift_eval.py::TestPressUpliftEval::test_empty_and_zero_conversion_bucket_guards` |
 | 烫金薄膜等超域印件或污染流量配合平坦 Logits 入流 | 未校准概率盲目分入实验组抬高色差客诉 | 温度缩放校准、Helmholtz 自由能计算、材料白名单与污染前缀联合拒判并转人工核价 | `src/print_quote_ab/press_ab_probe/service.py` | `tests/test_press_ab_probe.py::TestPressAbProbe::test_free_energy_and_domain_ood_rejection` |
 | 实验换版或色差熔断回切后下游缓存仍存旧配置 | 请求沿用旧规则矩阵或旧阈值继续分流 | 更新 `config_hash` 并同步广播失效 `impose_ortho_matrix`、`color_fault_breaker`、`impose_ab_ledger` | `src/print_quote_ab/print_exp_registry/service.py` | `tests/test_end_to_end.py::TestEndToEndPrintQuoteAb::test_breaker_rollback_broadcast_invalidates_downstream_caches` |
+| 大印厂独占一组或规格切得过细拆散相近订单 | 组间样本量差距拉大触发 SRM，或过细分组丧失统计效能 | 以归一化 `(纸材, 开本)` 规格簇为共组基准，中小租户按 `租户|簇` 共组；`whale_tenants` 大印厂分组键升级为 `租户|簇|克重档|色别族` 确定性摊入多组 | `src/print_quote_ab/impose_quote_router/service.py` | `tests/test_impose_quote_router.py::TestSpecClusterGrouping::test_whale_tenant_sharded_across_groups_while_small_tenant_stays_together` |
+| 同租户同规格换单号复查分组漂移 | 报价复查结果不可复现、对账困难 | 分组哈希材料 `salt:config_version:assignment_key` 不含单号，同版本内复查可复现，换版重洗 | `src/print_quote_ab/impose_quote_router/service.py` | `tests/test_impose_quote_router.py::TestSpecClusterGrouping::test_same_tenant_same_spec_different_order_ids_reproduces_group` |
+| 纸材或开本不符的实验规则参与报价 | 白卡策略误用于铜版订单引发色差客诉 | 定向硬过滤优先于优先级排序，不符规则记入回执 `excluded_rules` 并写明命中维度 | `src/print_quote_ab/impose_quote_router/service.py` | `tests/test_impose_quote_router.py::TestQuoteTargeting::test_mismatched_substrate_and_format_rules_never_participate` |
+| 并发重试同一正式单或探针单混入正式流量 | 凭证重复入账、凭证序号被探针占用 | `UNIQUE(租户, 单号, 版本)` + `BEGIN IMMEDIATE` 串行化去重，凭证与链条目同事务原子入账；探针单纯模拟不占凭证不写台账 | `src/print_quote_ab/impose_quote_router/service.py`、`src/print_quote_ab/sqlite_ledger.py` | `tests/test_impose_quote_router.py::TestQuoteVoucherBooking::test_concurrent_retries_of_same_formal_order_book_exactly_once` |
 
 ## 4. 核心一致性与工程不变式
 - **版本单调与广播失效一致性**：`print_exp_registry` 在 SQLite WAL `BEGIN IMMEDIATE` 锁下严格单调递增版本号并更新 `config_hash`，提交后立即向 `impose_ortho_matrix`、`color_fault_breaker`、`impose_ab_ledger` 广播失效本地缓存，消除跨模块配置漂移。
 - **确定性分桶与台账可验证性**：同一印件租户、纸张、开本、色别与克重在相同盐值下始终输出一致分桶编号；`impose_ab_ledger` 每条分流裁决与熔断凭证经 `prev_hash` 形成 SHA-256 哈希链，导出快照通过同目录临时文件配合 `os.replace` 原子替换落盘。
+- **报价分组可复现与凭证幂等**：报价分组键只含租户与规格簇（大印厂附加克重档与色别族），哈希材料绑定 `config_version` 且不含单号，同一版本内复查可复现；正式单凭证以 `UNIQUE(租户, 单号, 版本)` 幂等锚定，凭证行与哈希链 `QUOTE_VOUCHER` 条目在同一事务内原子提交，探针单不占用正式凭证序号。
 
 ## 5. 当前范围与运行边界
 - 纯 Python 3.11 标准库实现，无任何第三方运行时包依赖，支持离线只读环境与 Apple Silicon / x86_64 容器直接执行。

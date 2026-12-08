@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 from typing import Any
 import uuid
@@ -83,36 +84,59 @@ class ImposeAbLedgerService:
         entry_id: str | None = None,
     ) -> LedgerEntry:
         """Append a new hash-chained verdict or breaker receipt inside BEGIN IMMEDIATE."""
+        with self._store.begin_immediate() as conn:
+            return self.append_entry_in_tx(
+                conn,
+                entry_type=entry_type,
+                press_order_id=press_order_id,
+                payload=payload,
+                config_hash=config_hash,
+                entry_id=entry_id,
+            )
+
+    def append_entry_in_tx(
+        self,
+        conn: sqlite3.Connection,
+        entry_type: str,
+        press_order_id: str,
+        payload: dict[str, Any],
+        config_hash: str | None = None,
+        entry_id: str | None = None,
+    ) -> LedgerEntry:
+        """Append a chain entry inside a caller-managed write transaction.
+
+        The caller must already hold BEGIN IMMEDIATE on ``conn``; used by the quote
+        router to book a voucher and its chain credential in one atomic commit.
+        """
         effective_hash = config_hash or self._config_hash
         eid = entry_id or f"LED-{uuid.uuid4().hex[:12].upper()}"
         created = utc_now_iso()
 
-        with self._store.begin_immediate() as conn:
-            last_row = conn.execute(
-                "SELECT seq_no, entry_hash FROM ab_verdict_chain ORDER BY seq_no DESC LIMIT 1"
-            ).fetchone()
-            next_seq = (int(last_row["seq_no"]) + 1) if last_row is not None else 1
-            prev_hash = str(last_row["entry_hash"]) if last_row is not None else GENESIS_HASH
-            entry_hash = self.compute_entry_hash(
-                seq_no=next_seq,
-                entry_id=eid,
-                entry_type=entry_type,
-                press_order_id=press_order_id,
-                config_hash=effective_hash,
-                prev_hash=prev_hash,
-                payload=payload,
-                created_at_utc=created,
-            )
-            payload_str = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-            conn.execute(
-                """
-                INSERT INTO ab_verdict_chain (
-                    seq_no, entry_id, entry_type, press_order_id, config_hash,
-                    prev_hash, entry_hash, payload_json, created_at_utc
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (next_seq, eid, entry_type, press_order_id, effective_hash, prev_hash, entry_hash, payload_str, created),
-            )
+        last_row = conn.execute(
+            "SELECT seq_no, entry_hash FROM ab_verdict_chain ORDER BY seq_no DESC LIMIT 1"
+        ).fetchone()
+        next_seq = (int(last_row["seq_no"]) + 1) if last_row is not None else 1
+        prev_hash = str(last_row["entry_hash"]) if last_row is not None else GENESIS_HASH
+        entry_hash = self.compute_entry_hash(
+            seq_no=next_seq,
+            entry_id=eid,
+            entry_type=entry_type,
+            press_order_id=press_order_id,
+            config_hash=effective_hash,
+            prev_hash=prev_hash,
+            payload=payload,
+            created_at_utc=created,
+        )
+        payload_str = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        conn.execute(
+            """
+            INSERT INTO ab_verdict_chain (
+                seq_no, entry_id, entry_type, press_order_id, config_hash,
+                prev_hash, entry_hash, payload_json, created_at_utc
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (next_seq, eid, entry_type, press_order_id, effective_hash, prev_hash, entry_hash, payload_str, created),
+        )
         self._view_cache.clear()
         return LedgerEntry(
             seq_no=next_seq,

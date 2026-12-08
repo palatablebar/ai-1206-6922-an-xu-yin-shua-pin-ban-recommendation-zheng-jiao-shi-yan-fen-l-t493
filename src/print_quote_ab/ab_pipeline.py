@@ -14,6 +14,13 @@ from print_quote_ab.color_fault_breaker import (
 )
 from print_quote_ab.impose_ab_ledger import ImposeAbLedgerService
 from print_quote_ab.impose_ortho_matrix import ImposeOrthoMatrixService, ImposeRuleSpec
+from print_quote_ab.impose_quote_router import (
+    ORDER_KIND_FORMAL,
+    ORDER_KIND_PROBE,
+    ImposeQuoteRouterService,
+    QuoteRouterPolicy,
+    QuoteTargetingRule,
+)
 from print_quote_ab.press_ab_probe import PressAbProbeService, PressProbeInput, ProbePolicyConfig
 from print_quote_ab.press_req_router import LayerSaltConfig, PressReqRouterService
 from print_quote_ab.press_uplift_eval import PressUpliftEvalService
@@ -39,11 +46,15 @@ class PrintQuoteAbPipeline:
         policy_path: str | Path | None = None,
         layers_path: str | Path | None = None,
         export_path: str | Path | None = None,
+        quote_config_path: str | Path | None = None,
     ) -> None:
         root = _default_project_root()
         self._policy_path = Path(policy_path or os.getenv("PRINT_AB_POLICY_PATH") or (root / "configs" / "print_ab_policy.json"))
         self._layers_path = Path(layers_path or os.getenv("PRINT_AB_LAYERS_PATH") or (root / "configs" / "press_layers.json"))
         self._export_path = Path(export_path or os.getenv("PRINT_AB_LEDGER_EXPORT_PATH") or "/tmp/print_ab_ledger_snapshot.json")
+        self._quote_cfg_path = Path(
+            quote_config_path or os.getenv("PRINT_AB_QUOTE_CONFIG_PATH") or (root / "configs" / "quote_targeting.json")
+        )
 
         self._policy_cfg = self._load_json(self._policy_path) if self._policy_path.is_file() else {
             "policy_id": "print_impose_ab_v1",
@@ -55,6 +66,10 @@ class PrintQuoteAbPipeline:
         self._layers_cfg = self._load_json(self._layers_path) if self._layers_path.is_file() else {
             "layers": [{"layer_id": "L_IMPOSE_PACK", "salt": "impose-pack-salt-2026", "total_slots": 1000}],
             "rules": [],
+        }
+        self._quote_cfg = self._load_json(self._quote_cfg_path) if self._quote_cfg_path.is_file() else {
+            "quote_router": {},
+            "quote_rules": [],
         }
 
         effective_db = db_path if db_path is not None else os.getenv("PRINT_AB_DB_PATH", ":memory:")
@@ -70,6 +85,7 @@ class PrintQuoteAbPipeline:
         self.probe = PressAbProbeService(
             policy=ProbePolicyConfig.from_dict(self._policy_cfg.get("probe_guard", {}))
         )
+        self.quote_router = ImposeQuoteRouterService(store=self.store, ledger=self.ledger)
 
         initial_bundle = {
             "policy_id": self._policy_cfg.get("policy_id", "print_impose_ab_v1"),
@@ -107,6 +123,91 @@ class PrintQuoteAbPipeline:
         rev = self.registry.get_active_revision()
         raw_rules = (rev.policy_payload.get("rules") if rev else None) or self._layers_cfg.get("rules", [])
         return [ImposeRuleSpec.from_dict(r) for r in raw_rules]
+
+    def active_quote_policy(self) -> QuoteRouterPolicy:
+        """Return spec-cluster grouping policy from active revision or default config."""
+        rev = self.registry.get_active_revision()
+        raw = (rev.policy_payload.get("quote_router") if rev else None) or self._quote_cfg.get("quote_router", {})
+        return QuoteRouterPolicy.from_dict(raw)
+
+    def active_quote_rules(self) -> list[QuoteTargetingRule]:
+        """Return active quote targeting rules from registry revision or default config."""
+        rev = self.registry.get_active_revision()
+        raw_rules = (rev.policy_payload.get("quote_rules") if rev else None) or self._quote_cfg.get("quote_rules", [])
+        return [QuoteTargetingRule.from_dict(r) for r in raw_rules]
+
+    def quote_and_decide(
+        self,
+        raw_order: dict[str, Any],
+        order_kind: str | None = None,
+        eval_timestamp: str | float | int | None = None,
+    ) -> dict[str, Any]:
+        """Targeted imposition quote: reproducible spec-cluster group plus voucher booking.
+
+        Formal orders are booked idempotently under UNIQUE(tenant, order, version);
+        probe orders are pure simulations and never consume a formal voucher.
+        """
+        rev = self.registry.get_active_revision()
+        config_version = rev.version if rev else 0
+        config_hash = rev.config_hash if rev else "bootstrap-v1"
+        policy = self.active_quote_policy()
+        rules = self.active_quote_rules()
+
+        norm = self.router.normalize_order(raw_order)
+        kind = str(order_kind or raw_order.get("order_kind", ORDER_KIND_FORMAL)).upper()
+        if bool(raw_order.get("is_probe", False)):
+            kind = ORDER_KIND_PROBE
+        if kind not in (ORDER_KIND_FORMAL, ORDER_KIND_PROBE):
+            kind = ORDER_KIND_FORMAL
+
+        if not norm.valid:
+            receipt = self.quote_router.reject_invalid_order(norm, config_version, config_hash, kind)
+            return receipt.to_dict()
+
+        probe_input = PressProbeInput(
+            press_order_id=norm.press_order_id,
+            shop_tenant_id=norm.shop_tenant_id,
+            substrate_type=norm.substrate_type,
+            color_mode=norm.color_mode,
+            sheet_format=norm.sheet_format,
+            paper_gsm=norm.paper_gsm,
+            run_copies=norm.run_copies,
+            quote_logits=tuple(float(x) for x in raw_order.get("quote_logits", [3.5, 0.2, -0.8])),
+            contamination_tag=str(raw_order.get("contamination_tag", "")),
+        )
+        probe_res = self.probe.evaluate_probe(probe_input)
+        if probe_res.ood_rejected:
+            receipt = self.quote_router.ood_rejected_receipt(
+                norm, config_version, config_hash, kind, probe_res.reason_codes
+            )
+            out = receipt.to_dict()
+            out["probe_result"] = probe_res.to_dict()
+            if kind == ORDER_KIND_FORMAL:
+                entry = self.ledger.append_entry(
+                    entry_type="OOD_REJECTION",
+                    press_order_id=norm.press_order_id or "UNKNOWN",
+                    payload={"quote_receipt": out, "probe_result": probe_res.to_dict()},
+                    config_hash=config_hash,
+                )
+                out["ledger_seq_no"] = entry.seq_no
+                out["ledger_entry_hash"] = entry.entry_hash
+            return out
+
+        force_fallback = bool(rev and rev.policy_payload.get("fallback_active", False))
+        fallback_reason = str(rev.policy_payload.get("rollback_reason", "")) if (rev and force_fallback) else ""
+        receipt = self.quote_router.quote_order(
+            norm,
+            rules=rules,
+            policy=policy,
+            config_version=config_version,
+            config_hash=config_hash,
+            order_kind=kind,
+            force_fallback=force_fallback,
+            fallback_reason=fallback_reason,
+        )
+        out = receipt.to_dict()
+        out["probe_result"] = probe_res.to_dict()
+        return out
 
     def route_and_decide(
         self,

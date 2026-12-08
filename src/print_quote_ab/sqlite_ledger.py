@@ -155,6 +155,25 @@ class SqliteLedgerStore:
                     payload_json TEXT NOT NULL,
                     created_at_utc TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS quote_vouchers (
+                    voucher_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    voucher_id TEXT NOT NULL UNIQUE,
+                    tenant_id TEXT NOT NULL,
+                    press_order_id TEXT NOT NULL,
+                    config_version INTEGER NOT NULL,
+                    config_hash TEXT NOT NULL,
+                    cluster_id TEXT NOT NULL,
+                    assignment_scope TEXT NOT NULL,
+                    group_id INTEGER NOT NULL,
+                    group_count INTEGER NOT NULL,
+                    strategy_code TEXT NOT NULL,
+                    rule_id TEXT NOT NULL,
+                    ledger_seq_no INTEGER,
+                    receipt_json TEXT NOT NULL,
+                    created_at_utc TEXT NOT NULL,
+                    UNIQUE (tenant_id, press_order_id, config_version)
+                );
                 """
             )
 

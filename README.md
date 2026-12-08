@@ -8,6 +8,7 @@
 
 - `src/print_quote_ab/press_req_router/`：印刷纸张克重、色别、印数、纸张与开本全半角清洗与 SHA-256 盐值正交分桶
 - `src/print_quote_ab/impose_ortho_matrix/`：四档优先级冲突仲裁与半开 UTC `[start, end)` 时间窗检验
+- `src/print_quote_ab/impose_quote_router/`：规格簇共组划分、大印厂打散、纸材/开本定向选策略与正式单凭证幂等入账
 - `src/print_quote_ab/srm_ratio_watchdog/`：Pearson 卡方 SRM 比例失衡检验与单趟 Welford $\Delta E$ 均值方差监控
 - `src/print_quote_ab/color_fault_breaker/`：色差 $\Delta E$、色差客诉率与裁切废品率自动熔断状态机
 - `src/print_quote_ab/press_uplift_eval/`：平移 LogSumExp 毛利提升评估与空桶、零转化安全边界处理
@@ -46,3 +47,4 @@ PYTHONPATH=src python3 -m print_quote_ab.cli serve --host 0.0.0.0 --port 8000
 - `GET /api/ledger/entries`：查询哈希链台账并校验完整性
 - `POST /api/ledger/export`：原子导出台账 JSON 快照
 - `POST /api/pipeline/decide`：端到端拼版推荐分流裁决
+- `POST /api/quote/decide`：规格簇分组定向报价与正式单凭证签发（探针单加 `"order_kind": "PROBE"`）

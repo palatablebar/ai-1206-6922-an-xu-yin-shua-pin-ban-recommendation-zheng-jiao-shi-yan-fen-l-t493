@@ -23,3 +23,11 @@
 - 平移 LogSumExp：`m = max(logits)`，计算 $m + \ln \sum \exp(z_i - m)$；空桶或对照组零转化显式返回诊断码 `EMPTY_BUCKET`、`ZERO_CONVERSION_CONTROL`、`DEGENERATE_ZERO_VARIANCE_UPLIFT`。
 - Helmholtz 自由能：$E(x; T) = -T \cdot \operatorname{LogSumExp}(z / T)$；当 $E(x; T) > \text{threshold}$（默认 `-2.0`）或命中材料/色别/污染标签规则时，返回 `OOD_REJECTED` 并路由至 `ROUTE_TO_MANUAL_PREPRESS_QUOTE`。
 - 账本链与原子导出：`ab_verdict_chain` 以 `GENESIS_HASH = 64 * "0"` 起始逐条串联 `prev_hash -> entry_hash`，导出快照经同目录临时文件 + `os.fsync()` + `os.replace()` 原子落盘。
+
+## 5. 报价定向、规格簇分组与凭证契约
+- 规格簇共组划分：归一化 `(substrate_type, sheet_format)` 相同的订单划入同一规格簇共用实验组；中小租户分组键为 `租户|簇`（`TENANT_CLUSTER`），`whale_tenants` 名单内大印厂升级为 `租户|簇|克重档|色别族`（`TENANT_SPEC_SHARD`）确定性摊入多个组。
+- 分组可复现：分组哈希材料为 `salt:config_version:assignment_key`，不含 `press_order_id`；同一版本内同租户同规格换单号复查分组不变，换版后允许重洗。
+- 定向硬过滤：`target_substrates` 或 `target_sheet_formats` 不符的实验规则一律不参与报价，并在回执 `excluded_rules` 中记录 `SUBSTRATE_MISMATCH` / `SHEET_FORMAT_MISMATCH` / `GROUP_NOT_TARGETED` / `RULE_DISABLED`；胜出规则写入 `targeting_hit`（命中维度与 `quote_params`）。
+- 凭证幂等：正式单凭证表 `quote_vouchers` 以 `UNIQUE(tenant_id, press_order_id, config_version)` 锚定幂等，凭证号 `QVH-{version:04d}-{seq:06d}` 与哈希链 `QUOTE_VOUCHER` 条目在同一 `BEGIN IMMEDIATE` 事务内原子入账；并发或顺序重试同一正式单返回原回执并标记 `idempotent_replay=true`、`decision_status=DUPLICATE_REPLAY`，不重复入账。
+- 探针单：`order_kind=PROBE`（或 `is_probe=true`）只模拟报价，回执 `voucher_id=null`、`ledger_seq_no=null`，不占用正式单凭证序号也不写台账。
+- 拒判边界：规格非法（`INVALID_ORDER_REJECTED`）与 OOD 拒判（`OOD_REJECTED_MANUAL_FALLBACK`）的订单均不签发凭证；正式 OOD 单仅追加 `OOD_REJECTION` 审计链条目。

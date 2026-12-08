@@ -28,6 +28,7 @@ ROUTE_CATALOG: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/api/ledger/entries", "summary": "Read hash-chained verdict and breaker entries"},
     {"method": "POST", "path": "/api/ledger/export", "summary": "Atomically export ledger JSON snapshot"},
     {"method": "POST", "path": "/api/pipeline/decide", "summary": "Full pipeline order routing and verdict"},
+    {"method": "POST", "path": "/api/quote/decide", "summary": "Targeted quote with spec-cluster group and voucher"},
 )
 
 
@@ -222,6 +223,15 @@ class _PrintQuoteRequestHandler(BaseHTTPRequestHandler):
                     eval_timestamp=body.get("eval_timestamp"),
                 )
                 self._send_json(HTTPStatus.OK, decision)
+                return
+
+            if path == "/api/quote/decide":
+                receipt = self.pipeline.quote_and_decide(
+                    raw_order=body.get("order", body),
+                    order_kind=body.get("order_kind"),
+                    eval_timestamp=body.get("eval_timestamp"),
+                )
+                self._send_json(HTTPStatus.OK, receipt)
                 return
 
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "route not found", "path": path})

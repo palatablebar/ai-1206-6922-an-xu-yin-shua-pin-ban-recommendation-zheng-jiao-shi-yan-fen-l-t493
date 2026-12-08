@@ -1,0 +1,53 @@
+{
+  "quote_router": {
+    "salt": "quote-target-salt-2026-q4",
+    "default_group_count": 8,
+    "gsm_band_width": 50,
+    "whale_tenants": [
+      "SH_PUXI_PRINT_04"
+    ],
+    "fallback_strategy": "BASELINE_SAFE_IMPOSITION"
+  },
+  "quote_rules": [
+    {
+      "rule_id": "QR_COATED_A4_GANG_B",
+      "strategy_code": "GANG_PACK_HYBRID_B",
+      "target_substrates": ["coated_art"],
+      "target_sheet_formats": ["A4"],
+      "target_group_ids": [0, 1, 2, 3],
+      "quote_params": {"packing_curve": "hybrid_b", "min_margin_rate": 0.22},
+      "priority_boost": 30,
+      "enabled": true
+    },
+    {
+      "rule_id": "QR_IVORY_CARD_NEST_V2",
+      "strategy_code": "MUTEX_CARD_NESTING_V2",
+      "target_substrates": ["ivory_card"],
+      "target_sheet_formats": ["QUARTO_16K", "FOLIO_8K"],
+      "target_group_ids": [],
+      "quote_params": {"nesting": "card_v2", "min_margin_rate": 0.27},
+      "priority_boost": 25,
+      "enabled": true
+    },
+    {
+      "rule_id": "QR_OFFSET_A3_GCR_A",
+      "strategy_code": "ICC_GCR_ECON_A",
+      "target_substrates": ["uncoated_offset"],
+      "target_sheet_formats": ["A3"],
+      "target_group_ids": [4, 5, 6, 7],
+      "quote_params": {"ink_curve": "gcr_econ", "min_margin_rate": 0.18},
+      "priority_boost": 20,
+      "enabled": true
+    },
+    {
+      "rule_id": "QR_ALL_STOCK_BASELINE_QUOTE",
+      "strategy_code": "BASELINE_SAFE_IMPOSITION",
+      "target_substrates": [],
+      "target_sheet_formats": [],
+      "target_group_ids": [],
+      "quote_params": {"packing_curve": "baseline_safe"},
+      "priority_boost": 0,
+      "enabled": true
+    }
+  ]
+}
