@@ -1,0 +1,15 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "print-quote-ab"
+version = "0.1.0"
+description = "On-demand printing imposition recommendation orthogonal A/B routing and color-difference complaint circuit breaker"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

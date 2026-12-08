@@ -1,0 +1,43 @@
+{
+  "policy_id": "print_impose_ab_v1",
+  "version": 1,
+  "salt_seed": "pod-press-2026-q4",
+  "breaker_thresholds": {
+    "max_avg_delta_e": 2.4,
+    "max_p95_delta_e": 3.8,
+    "critical_delta_e_ceiling": 5.2,
+    "max_color_complaint_rate": 0.032,
+    "max_cut_waste_rate": 0.045,
+    "min_sample_size": 30,
+    "cooldown_windows": 2,
+    "auto_trip_on_srm": true,
+    "srm_alpha": 0.001
+  },
+  "probe_guard": {
+    "temperature": 1.4,
+    "free_energy_threshold": -2.0,
+    "allowed_substrates": [
+      "coated_art",
+      "uncoated_offset",
+      "ivory_card",
+      "kraft_board",
+      "matte_art"
+    ],
+    "allowed_color_modes": [
+      "CMYK_4_0",
+      "CMYK_4_4",
+      "CMYK_PLUS_SPOT",
+      "MONO_1_0",
+      "MONO_1_1"
+    ],
+    "allowed_sheet_formats": [
+      "A4",
+      "A3",
+      "FOLIO_8K",
+      "QUARTO_16K",
+      "B2_HALF_SHEET",
+      "B1_FULL_SHEET"
+    ]
+  },
+  "fallback_strategy": "BASELINE_SAFE_IMPOSITION"
+}

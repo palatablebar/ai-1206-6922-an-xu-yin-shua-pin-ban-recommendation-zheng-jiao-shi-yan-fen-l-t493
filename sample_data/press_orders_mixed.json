@@ -1,0 +1,72 @@
+{
+  "batch_label": "press_intake_mixed_orders_20261206",
+  "eval_timestamp": "2026-10-15T14:30:00+08:00",
+  "orders": [
+    {
+      "press_order_id": "PO-20261015-001",
+      "shop_tenant_id": "SH_PUXI_PRINT_04",
+      "paper_gsm": "157克",
+      "color_spec": "四色双面",
+      "run_copies": "2,000张",
+      "sheet_format": "Ａ４",
+      "substrate_type": "铜版纸",
+      "urgency_tier": "STANDARD",
+      "quote_logits": [3.8, 0.4, -0.9],
+      "unit_price_yuan": 0.42,
+      "estimated_margin_rate": 0.24
+    },
+    {
+      "press_order_id": "PO-20261015-002",
+      "shop_tenant_id": "SZ_BAOAN_PRESS_11",
+      "paper_gsm": "３００ｇ",
+      "color_spec": "ＣＭＹＫ＋专色",
+      "run_copies": "5000印",
+      "sheet_format": "大度16开",
+      "substrate_type": "白卡纸",
+      "urgency_tier": "RUSH",
+      "quote_logits": [4.2, 0.1, -1.3],
+      "unit_price_yuan": 0.85,
+      "estimated_margin_rate": 0.29
+    },
+    {
+      "press_order_id": "PO-20261015-003",
+      "shop_tenant_id": "GZ_TIANHE_POD_02",
+      "paper_gsm": "400gsm",
+      "color_spec": "4+1专色",
+      "run_copies": "1200份",
+      "sheet_format": "对开",
+      "substrate_type": "白卡纸",
+      "urgency_tier": "STANDARD",
+      "quote_logits": [3.5, 0.2, -0.7],
+      "unit_price_yuan": 1.45,
+      "estimated_margin_rate": 0.31
+    },
+    {
+      "press_order_id": "PO-20261015-004",
+      "shop_tenant_id": "BJ_DAXING_PRESS_08",
+      "paper_gsm": "120g",
+      "color_spec": "4+0",
+      "run_copies": "10000",
+      "sheet_format": "A3",
+      "substrate_type": "双胶纸",
+      "urgency_tier": "ECONOMY",
+      "quote_logits": [4.4, -0.2, -1.5],
+      "unit_price_yuan": 0.31,
+      "estimated_margin_rate": 0.19
+    },
+    {
+      "press_order_id": "PO-20261015-OOD-901",
+      "shop_tenant_id": "QA_SYNTHETIC_BOT_99",
+      "paper_gsm": "650g",
+      "color_spec": "烫金UV七色",
+      "run_copies": "900000",
+      "sheet_format": "特规异形卷材",
+      "substrate_type": "metallic_foil_film",
+      "urgency_tier": "RUSH",
+      "quote_logits": [0.15, 0.08, -0.04],
+      "unit_price_yuan": 9.80,
+      "estimated_margin_rate": 0.42,
+      "contamination_tag": "replay_probe_dirty"
+    }
+  ]
+}

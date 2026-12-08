@@ -1,0 +1,63 @@
+{
+  "window_id": "GUARDRAIL_WIN_20261015_PM",
+  "experiment_id": "EXP_ICC_GCR_ECON_A",
+  "layer_id": "L_INK_CURVE",
+  "expected_version": 1,
+  "srm_healthy": {
+    "observed_counts": {
+      "control": 5020,
+      "treatment": 4980
+    },
+    "expected_ratios": {
+      "control": 0.5,
+      "treatment": 0.5
+    },
+    "alpha": 0.001
+  },
+  "srm_skewed_dirty": {
+    "observed_counts": {
+      "control": 5920,
+      "treatment": 4080
+    },
+    "expected_ratios": {
+      "control": 0.5,
+      "treatment": 0.5
+    },
+    "alpha": 0.001
+  },
+  "delta_e_large_offset_series": [
+    1000001.2,
+    1000001.5,
+    1000001.35,
+    1000001.6,
+    1000001.4,
+    1000001.55
+  ],
+  "delta_e_zero_variance_series": [
+    1.85,
+    1.85,
+    1.85,
+    1.85,
+    1.85
+  ],
+  "healthy_snapshot": {
+    "experiment_id": "EXP_ICC_GCR_ECON_A",
+    "layer_id": "L_INK_CURVE",
+    "avg_delta_e": 1.62,
+    "p95_delta_e": 2.45,
+    "color_complaint_rate": 0.011,
+    "cut_waste_rate": 0.018,
+    "sample_size": 420,
+    "srm_skewed": false
+  },
+  "breached_snapshot": {
+    "experiment_id": "EXP_ICC_GCR_ECON_A",
+    "layer_id": "L_INK_CURVE",
+    "avg_delta_e": 3.25,
+    "p95_delta_e": 4.92,
+    "color_complaint_rate": 0.068,
+    "cut_waste_rate": 0.061,
+    "sample_size": 380,
+    "srm_skewed": true
+  }
+}

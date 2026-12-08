@@ -1,0 +1,93 @@
+{
+  "total_slots": 1000,
+  "layers": [
+    {
+      "layer_id": "L_IMPOSE_PACK",
+      "salt": "impose-pack-salt-2026",
+      "total_slots": 1000,
+      "description": "Gang-run imposition layout packing algorithm"
+    },
+    {
+      "layer_id": "L_INK_CURVE",
+      "salt": "ink-curve-salt-2026",
+      "total_slots": 1000,
+      "description": "ICC color profile and GCR ink-saving pricing layer"
+    },
+    {
+      "layer_id": "L_PRESS_QUEUE",
+      "salt": "press-queue-salt-2026",
+      "total_slots": 1000,
+      "description": "Offset vs digital press dispatch recommendation layer"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "RULE_STOP_HEAVY_GOLD_SPOT",
+      "layer_id": "L_INK_CURVE",
+      "mutex_domain": "GLOBAL_SAFETY",
+      "tier": "EMERGENCY_STOP",
+      "priority_boost": 100,
+      "bucket_start": 0,
+      "bucket_end": 1000,
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2027-01-01T00:00:00Z",
+      "strategy_code": "HALT_SPOT_AUTO_QUOTE",
+      "required_color_modes": ["CMYK_PLUS_SPOT"],
+      "min_gsm": 350,
+      "enabled": true
+    },
+    {
+      "rule_id": "RULE_MUTEX_GANG_CARD_300G",
+      "layer_id": "L_IMPOSE_PACK",
+      "mutex_domain": "THICK_CARD_GANG",
+      "tier": "MUTEX_DOMAIN",
+      "priority_boost": 50,
+      "bucket_start": 0,
+      "bucket_end": 600,
+      "start_utc": "2026-06-01T08:00:00+08:00",
+      "end_utc": "2026-12-31T23:59:59Z",
+      "strategy_code": "MUTEX_CARD_NESTING_V2",
+      "min_gsm": 250,
+      "enabled": true
+    },
+    {
+      "rule_id": "RULE_ORTHO_HYBRID_PACK",
+      "layer_id": "L_IMPOSE_PACK",
+      "mutex_domain": "ORTHO_PACK_POOL",
+      "tier": "ORTHO_LAYER",
+      "priority_boost": 20,
+      "bucket_start": 0,
+      "bucket_end": 500,
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2026-12-31T23:59:59Z",
+      "strategy_code": "GANG_PACK_HYBRID_B",
+      "enabled": true
+    },
+    {
+      "rule_id": "RULE_ORTHO_INK_GCR_SAVE",
+      "layer_id": "L_INK_CURVE",
+      "mutex_domain": "ORTHO_INK_POOL",
+      "tier": "ORTHO_LAYER",
+      "priority_boost": 15,
+      "bucket_start": 500,
+      "bucket_end": 1000,
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2026-12-31T23:59:59Z",
+      "strategy_code": "ICC_GCR_ECON_A",
+      "enabled": true
+    },
+    {
+      "rule_id": "RULE_BASELINE_SAFE",
+      "layer_id": "L_IMPOSE_PACK",
+      "mutex_domain": "DEFAULT_FALLBACK",
+      "tier": "BASELINE_FALLBACK",
+      "priority_boost": 0,
+      "bucket_start": 0,
+      "bucket_end": 1000,
+      "start_utc": "2026-01-01T00:00:00Z",
+      "end_utc": "2027-12-31T23:59:59Z",
+      "strategy_code": "BASELINE_SAFE_IMPOSITION",
+      "enabled": true
+    }
+  ]
+}

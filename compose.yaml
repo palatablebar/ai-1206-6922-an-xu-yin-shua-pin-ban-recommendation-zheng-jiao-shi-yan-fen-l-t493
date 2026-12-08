@@ -1,0 +1,19 @@
+services:
+  print-quote-ab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "19422:8000"
+    environment:
+      PRINT_AB_HOST: "0.0.0.0"
+      PRINT_AB_PORT: "8000"
+      PRINT_AB_DB_PATH: "/tmp/print_quote_ab.sqlite3"
+      PRINT_AB_LEDGER_EXPORT_PATH: "/tmp/print_ab_ledger_snapshot.json"
+      PRINT_AB_POLICY_PATH: "/app/configs/print_ab_policy.json"
+      PRINT_AB_LAYERS_PATH: "/app/configs/press_layers.json"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
